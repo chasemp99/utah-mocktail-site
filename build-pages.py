@@ -5,7 +5,7 @@ This rewrites the 7 .html pages in this folder. Commit the script AND the pages 
 Never edit the .html files by hand: the next build overwrites them. Rules for editors: AGENTS.md.
 Output is plain HTML, so Cloudflare needs no build step. Design rules live in design.md.
 """
-import sys, os, re
+import sys, os, re, json
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 BIZ = "Utah Mocktail Co."
@@ -15,9 +15,14 @@ PHONE = "(928) 266-8863"
 TEL = "+19282668863"
 # Google Apps Script web app that saves each "Reserve your date" request to a Google Sheet and emails the team.
 # Lives in Chase's Google account. Don't change this URL.
+GTM_ID = "GTM-T4KL3BN3"  # Google Tag Manager container. Don't also add the GA4 tag inside GTM, or visits count twice.
 GA_ID = "G-688F3T92W2"  # Google Analytics 4, property "utahmocktailco.com"
 FORM_URL = "https://script.google.com/macros/s/AKfycbwHHXpcNrJrIC-XcgOLXBQ7OhWbu58uSoJqrqlbmUCXUFE70B-InwVYyIa-P2md5CR05A/exec"
 IG_HANDLE = "utahmocktailco"
+# Google Business Profile. GBP_URL: the profile's Share link. GBP_REVIEW_URL: the "Get more reviews" link.
+# Leave empty to hide the Google links on the site.
+GBP_URL = ""
+GBP_REVIEW_URL = ""
 IG_URL = f"https://www.instagram.com/{IG_HANDLE}/"
 IG_ICON = '<svg class="ig" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>'
 
@@ -32,31 +37,94 @@ NAV = [
     ("team.html", "The Team"),
 ]
 
-SCHEMA = f"""<script type="application/ld+json">
-{{
-  "@context": "https://schema.org",
-  "@type": "LocalBusiness",
-  "name": "{BIZ}",
-  "description": "Mobile mocktail bar for weddings, corporate events and parties in Utah.",
-  "image": "https://utahmocktailco.com/images/capitol-bar.jpg",
-  "email": "{EMAIL}",
-  "telephone": "+1-928-266-8863",
-  "priceRange": "$650-$1,995+",
-  "founder": {{"@type": "Person", "name": "{FOUNDER}"}},
-  "address": {{"@type": "PostalAddress", "addressRegion": "UT", "addressCountry": "US"}},
-  "areaServed": ["Utah County", "Salt Lake County", "Davis County", "Weber County", "Summit County", "Wasatch County", "Southern Utah"],
-  "url": "https://utahmocktailco.com/",
-  "logo": "https://utahmocktailco.com/images/logo.png",
-  "sameAs": ["https://www.instagram.com/utahmocktailco/"]
-}}
-</script>"""
+SITE = "https://utahmocktailco.com"
+OG_IMAGE = "images/capitol-bar.jpg"  # default photo shown when a page is shared (texts, Facebook, Instagram DMs)
 
 
-def head(title, desc, schema=False, over_hero=False):
+def ld(data):
+    """One JSON-LD block (structured data Google and AI search tools read)."""
+    return '<script type="application/ld+json">\n' + json.dumps(data, indent=2, ensure_ascii=False) + '\n</script>'
+
+
+def price_num(p):
+    return int(p.replace("$", "").replace(",", ""))
+
+
+def business_ld():
+    """LocalBusiness + WebSite structured data for the home page. Prices come from PACKAGES."""
+    biz = {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "@id": f"{SITE}/#business",
+        "name": BIZ,
+        "description": "Mobile mocktail bar for weddings, corporate events and parties in Utah. Bartenders, a styled bar, real glassware and alcohol-free signature drinks.",
+        "url": f"{SITE}/",
+        "image": [f"{SITE}/images/capitol-bar.jpg", f"{SITE}/images/couple-toast.jpg", f"{SITE}/images/popup-bar.jpg"],
+        "logo": f"{SITE}/images/logo.png",
+        "email": EMAIL,
+        "telephone": "+1-928-266-8863",
+        "priceRange": f"{PACKAGES[0][2]}-{PACKAGES[-1][2]}+",
+        "founder": {"@type": "Person", "name": FOUNDER},
+        "address": {"@type": "PostalAddress", "addressRegion": "UT", "addressCountry": "US"},
+        "areaServed": ["Utah County", "Salt Lake County", "Davis County", "Weber County", "Summit County", "Wasatch County", "Southern Utah"],
+        "knowsAbout": ["Mocktails", "Non-alcoholic drinks", "Mobile bar service", "Wedding bar service", "Corporate event bar service"],
+        "sameAs": [IG_URL] + ([GBP_URL] if GBP_URL else []),
+        "hasOfferCatalog": {
+            "@type": "OfferCatalog",
+            "name": "Mocktail bar packages",
+            "itemListElement": [{
+                "@type": "Offer",
+                "name": name,
+                "description": f"{guests} guests, {hours} of service, {drinks}, {staff}. {extra}.",
+                "url": f"{SITE}/packages",
+                "priceSpecification": {"@type": "PriceSpecification", "minPrice": price_num(price), "priceCurrency": "USD"},
+            } for name, for_, price, guests, hours, drinks, staff, extra, pop in PACKAGES],
+        },
+    }
+    site = {"@context": "https://schema.org", "@type": "WebSite", "@id": f"{SITE}/#website", "url": f"{SITE}/", "name": BIZ, "publisher": {"@id": f"{SITE}/#business"}}
+    return ld(biz) + "\n" + ld(site)
+
+
+def service_ld(name, service_type, path):
+    return {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": name,
+        "serviceType": service_type,
+        "provider": {"@id": f"{SITE}/#business"},
+        "areaServed": {"@type": "State", "name": "Utah"},
+        "url": f"{SITE}/{path}",
+        "offers": {"@type": "AggregateOffer", "priceCurrency": "USD", "lowPrice": price_num(PACKAGES[0][2]), "offerCount": len(PACKAGES)},
+    }
+
+
+def faq_ld(items):
+    return {"@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items]}
+
+
+def faq_section(title, items, section_id="faq"):
+    """Questions and answers shown on the page. The same list feeds the FAQ structured data, so they always match."""
+    rows = "\n".join(f"        <div><dt>{q}</dt><dd>{a}</dd></div>" for q, a in items)
+    return f"""  <section class="details faq" id="{section_id}">
+    <div class="wrap">
+      <div class="sec-head"><h2>{title}</h2></div>
+      <dl>
+{rows}
+      </dl>
+    </div>
+  </section>
+"""
+
+
+def head(title, desc, schema=False, over_hero=False, extra_ld=None, image=OG_IMAGE):
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','{GTM_ID}');</script>
+<!-- End Google Tag Manager -->
 <!-- Google Analytics -->
 <script async src="https://www.googletagmanager.com/gtag/js?id={GA_ID}"></script>
 <script>window.dataLayer = window.dataLayer || []; function gtag(){{dataLayer.push(arguments);}} gtag('js', new Date()); gtag('config', '{GA_ID}');</script>
@@ -64,15 +132,33 @@ def head(title, desc, schema=False, over_hero=False):
 <title>{title}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="{desc}">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{BIZ}">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="{SITE}/{image}">
+<meta property="og:image:alt" content="{title}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{SITE}/{image}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap"></noscript>
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="images/logo-180.png">
 <link rel="stylesheet" href="styles.css">
-{SCHEMA if schema else ''}
+{business_ld() if schema else ''}
+{chr(10).join(ld(x) for x in (extra_ld or []))}
 <script>document.documentElement.classList.add('js');</script>
 </head>
 <body{' class="over-hero"' if over_hero else ''}>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={GTM_ID}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 """
 
 
@@ -167,7 +253,7 @@ FOOT = f"""<footer>
   </div>
   <div class="wrap">
     <div><strong>{BIZ}</strong>Mobile mocktail bar based in Utah County.<br><a href="tel:{TEL}">{PHONE}</a><br><a href="mailto:{EMAIL}">{EMAIL}</a></div>
-    <div><strong>Events</strong><a href="weddings.html">Weddings</a><br><a href="corporate.html">Corporate events</a><br><a href="#book">Showers, birthdays and graduations</a></div>
+    <div><strong>Events</strong><a href="weddings.html">Weddings</a><br><a href="dry-wedding-bar.html">Dry weddings</a><br><a href="corporate.html">Corporate events</a><br><a href="#book">Showers, birthdays and graduations</a></div>
     <div><strong>Where we pour</strong>Utah County, Salt Lake, Davis, Weber, Summit, Wasatch and Southern Utah</div>
     <div><strong>&nbsp;</strong>© 2026 {BIZ}</div>
   </div>
@@ -265,7 +351,7 @@ SIGNATURES = [
 
 # name, for, price, guests, hours, drinks, staff, extra, popular
 PACKAGES = [
-    ("Sweet & Simple", "Intimate gatherings", "$650", "Up to 75", "2 hours", "2 signature drinks", "1 bartender", "Styled bar setup", False),
+    ("Sweet & Simple", "Intimate gatherings", "$750", "Up to 75", "2 hours", "2 signature drinks", "1 bartender", "Styled bar setup", False),
     ("Signature Celebration", "Weddings and special events", "$995", "Up to 125", "3 hours", "3 signature drinks", "2 bartenders", "Extra garnish and a custom menu sign", True),
     ("Luxe Dry Bar", "Bigger celebrations", "$1,295", "Up to 200", "4 hours", "4 custom drinks", "2 to 3 bartenders", "Menu planning call before the event", False),
     ("Grand Event", "Large events", "$1,995", "Up to 400", "4 hours", "2 fast-pour signature drinks", "3 or more bartenders", "Full bar setup built for quick lines", False),
@@ -273,6 +359,50 @@ PACKAGES = [
 
 # From the old site's "Everything included" grid; glassware per Chase (2026-10-27)
 INCLUDED = ["Professional beverage service", "Signature mocktails", "All ingredients", "Premium syrups &amp; mixers", "Fresh garnishes", "Ice", "Real glassware &amp; serving supplies", "Styled bar setup", "Menu display", "Setup &amp; cleanup"]
+
+# ---------------- Questions (shown on the page AND sent to Google as FAQ data) ----------------
+# Facts only from this site. Keep answers plain; no links or HTML inside them.
+_p = {x[0]: x for x in PACKAGES}
+PACKAGES_FAQ = [
+    ("How much does a mocktail bar cost in Utah?",
+     f"Our packages start at {PACKAGES[0][2]} for up to 75 guests with {PACKAGES[0][4]} of service. "
+     + ", ".join(f"{n} is {pr} for {g.lower()} guests" for n, _, pr, g, *rest in PACKAGES[1:-1])
+     + f" and {PACKAGES[-1][0]} is {PACKAGES[-1][2]} for {PACKAGES[-1][3].lower()} guests. Extra guests are $5 each. Travel, custom menus, specialty ingredients and longer service can change the final price."),
+    ("What is included in every package?",
+     "The bar, bartenders, signature mocktails, all ingredients, syrups and mixers, fresh garnishes, ice, real glassware, a menu display, setup and cleanup. There are no separate beverage costs."),
+    ("How many guests can you serve?",
+     "From about 30 guests up to 400. For big crowds, the Grand Event package brings three or more bartenders and fast-pour drinks to keep the line moving."),
+    ("Are all the drinks alcohol-free?",
+     "Yes. Every drink we serve is alcohol-free, so kids, grandparents, designated drivers and coworkers can all raise the same glass."),
+    ("Can you create a custom drink for our event?",
+     "Yes. We can build a signature drink around your names, your colors or your company and put it on the menu sign. Pick two to four drinks from our menu, or ask for something new."),
+    ("Where in Utah do you serve?",
+     "We are based in Utah County and serve Utah, Salt Lake, Davis, Weber, Summit and Wasatch counties and Southern Utah. Destination events are considered."),
+    ("How do I book?",
+     "Send the form on this page or message us on Instagram @utahmocktailco. We will set up a quick FaceTime call or meet in person, help you pick a package and send a free, no-obligation quote."),
+]
+WEDDINGS_FAQ = [
+    ("Is a mocktail bar a good fit for a dry wedding?",
+     "Yes. Everything we pour is alcohol-free, so it works for families and venues that prefer no alcohol, and your guests still get a real bar with bartenders and real glassware."),
+    ("Which wedding package do most couples choose?",
+     f"Signature Celebration, our most popular package: {_p['Signature Celebration'][2]} for up to 125 guests, {_p['Signature Celebration'][4]} of service, three signature drinks and two bartenders."),
+    ("Will your bar work at our venue?",
+     "Our bar works in a ballroom, a barn or a backyard. We are a preferred vendor at the Utah State Capitol Building and Hobble Creek Manor, and we travel to weddings across Utah."),
+    ("Can our wedding drink be named after us?",
+     "Yes. We create a signature mocktail around your story or your colors, and it goes on the menu sign with your names."),
+]
+CORPORATE_FAQ = [
+    ("What kinds of company events do you serve?",
+     "Holiday parties, client nights, conferences, galas, brand pop-ups, store launches and open houses."),
+    ("Can you serve a large conference or gala?",
+     f"Yes. The Grand Event package serves up to 400 guests with three or more bartenders and fast-pour drinks built for quick lines, from {_p['Grand Event'][2]}."),
+    ("Can the drinks match our brand?",
+     "Yes. We will name drinks after your company or event and match your brand colors."),
+    ("Can you send an invoice for our company?",
+     "Yes. If you need an invoice or other paperwork for your company, just ask when you request a quote."),
+    ("When should we book a holiday party?",
+     "As early as you can. Winter is our busiest season."),
+]
 
 ARROW = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
 
@@ -457,7 +587,7 @@ def bio_teaser():
 
 
 # ---------------- Home ----------------
-home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"{BIZ} is a mobile mocktail bar based in Utah County. Bartenders, a styled bar and ten signature mocktails for weddings and corporate events across Utah. Packages from $650.", schema=True, over_hero=True) + header("index.html") + f"""
+home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"Mobile mocktail bar and non-alcoholic drink catering for Utah weddings and corporate events. Bartenders, a styled bar and ten signature mocktails. Packages from {PACKAGES[0][2]}.", schema=True, over_hero=True) + header("index.html") + f"""
 <main id="top">
   <section class="hero">
     <video class="bg" autoplay muted loop playsinline aria-hidden="true"></video>
@@ -527,10 +657,18 @@ home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"{BIZ} is a m
 
 {STEPS}
 {included()}
+  <section class="statement" id="areas">
+    <div class="wrap narrow center">
+      <h2>Mocktail bars across <em>Utah</em></h2>
+      <p>We are based in Utah County and bring the bar to weddings and events all over the state: Provo, Orem, Lehi and the rest of Utah County, Salt Lake City and Salt Lake County, Layton and Davis County, Ogden and Weber County, Park City, Heber and Southern Utah.</p>
+      <p>Planning something farther away? Destination events are considered. Travel can change the final price.</p>
+    </div>
+  </section>
+
   <section class="pkg-teaser" id="packages">
     <div class="wrap narrow center">
       <h2>Packages</h2>
-      <p>Four packages for 30 to 400 guests, starting at $650. Every one includes the bar, bartenders, real glassware and cleanup.</p>
+      <p>Four packages for 30 to 400 guests, starting at $750. Every one includes the bar, bartenders, real glassware and cleanup.</p>
       <a class="btn" href="packages.html">See packages and pricing</a>
     </div>
   </section>
@@ -541,11 +679,11 @@ home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"{BIZ} is a m
 {FOOT}"""
 
 # ---------------- Weddings ----------------
-weddings = head(f"Wedding Mocktail Bar in Utah | {BIZ}", "Mocktail bar for Utah weddings and receptions. A signature drink named for the couple, a styled bar and bartenders, from $650. Based in Utah County.") + header("weddings.html") + f"""
+weddings = head(f"Wedding Mocktail Bar in Utah | {BIZ}", f"Non-alcoholic mocktail bar for Utah weddings and receptions. A signature drink named for the couple, a styled bar and bartenders, from {PACKAGES[0][2]}. Based in Utah County.", extra_ld=[service_ld("Wedding mocktail bar", "Mobile mocktail bar for weddings and receptions", "weddings"), faq_ld(WEDDINGS_FAQ)], image="images/couple-toast.jpg") + header("weddings.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">A mocktail bar for your <em>wedding</em></h1>
+      <h1 class="page-title">A Utah mocktail bar for your <em>wedding</em></h1>
       <p>A drink named for the two of you, and bartenders from cocktail hour to send-off.</p>
       <p><a class="btn" href="#book">Reserve your date</a></p>
     </div>
@@ -586,20 +724,21 @@ weddings = head(f"Wedding Mocktail Bar in Utah | {BIZ}", "Mocktail bar for Utah 
         <div><dt>Enough bartenders for cocktail hour</dt><dd>The Signature Celebration package has two bartenders for up to 125 guests.</dd></div>
         <div><dt>A dry wedding that still feels like a party</dt><dd>A good fit for families and venues that prefer no alcohol.</dd></div>
       </dl>
-      <a class="btn btn-light" href="packages.html" style="justify-self:start">See packages and prices</a>
+      <p class="link-row" style="justify-content:flex-start"><a href="packages.html">See packages and prices</a><a href="dry-wedding-bar.html">Planning a dry wedding?</a></p>
     </div>
   </section>
 
+{faq_section("Wedding questions", WEDDINGS_FAQ)}
 {contact("Wedding or reception")}</main>
 
 {FOOT}"""
 
 # ---------------- Corporate ----------------
-corporate = head(f"Corporate Event Mocktail Bar in Utah | {BIZ}", "Mocktail bar for Utah holiday parties, company events, conferences and brand pop-ups. Bartenders, a styled bar and drinks named for your company.") + header("corporate.html") + f"""
+corporate = head(f"Corporate Event Mocktail Bar in Utah | {BIZ}", "Non-alcoholic mocktail bar for Utah holiday parties, company events, conferences and brand pop-ups. Bartenders, a styled bar and drinks named for your company.", extra_ld=[service_ld("Corporate event mocktail bar", "Mobile mocktail bar for company events, holiday parties and conferences", "corporate"), faq_ld(CORPORATE_FAQ)], image="images/popup-bar.jpg") + header("corporate.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">Mocktail bars for <em>company events</em></h1>
+      <h1 class="page-title">Mocktail bars for Utah <em>company events</em></h1>
       <p>Holiday parties, client nights, conferences and pop-ups. Winter is our busiest season, so book early.</p>
       <p><a class="btn" href="#book">Reserve your date</a></p>
     </div>
@@ -638,6 +777,13 @@ corporate = head(f"Corporate Event Mocktail Bar in Utah | {BIZ}", "Mocktail bar 
     </div>
   </section>
 
+{faq_section("Questions from event planners", CORPORATE_FAQ)}
+  <section class="statement">
+    <div class="wrap narrow center">
+      <p class="link-row"><a href="packages.html">See packages and prices</a><a href="gallery.html">See photos from our events</a></p>
+    </div>
+  </section>
+
 {contact("Corporate or conference")}</main>
 
 {FOOT}"""
@@ -659,7 +805,7 @@ def team_more():
   </section>
 
 """
-team = head(f"The Team | {BIZ}", f"The bartenders behind {BIZ}, a Utah County mocktail bar for weddings and corporate events, led by founder {FOUNDER}.") + header("team.html") + f"""
+team = head(f"Meet the Bartenders Behind {BIZ}", f"The bartenders behind {BIZ}, a Utah County mocktail bar for weddings and corporate events, led by founder {FOUNDER}.", extra_ld=[{"@context": "https://schema.org", "@type": "Person", "name": FOUNDER, "jobTitle": "Founder and lead bartender", "image": f"{SITE}/images/jacob.jpg", "worksFor": {"@id": f"{SITE}/#business"}}], image="images/jacob.jpg") + header("team.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
@@ -713,14 +859,14 @@ def tile(f, a, w, h, c):
         media = f'<img src="images/{f}" alt="{a}" width="{w}" height="{h}" loading="lazy">'
     return f'      <figure>{media}' + (f'<figcaption>{c}</figcaption>' if c else '') + '</figure>'
 tiles = "\n".join(tile(*g) for g in GALLERY_PAGE)
-gallery = head(f"Gallery | {BIZ}", f"Photos of {BIZ} mocktail bars at Utah weddings, receptions and company events.") + header("gallery.html") + f"""
+gallery = head(f"Mocktail Bar Photos from Utah Events | {BIZ}", f"Photos of {BIZ} mocktail bars at Utah weddings, receptions and company events.") + header("gallery.html") + f"""
 <main id="top">
   <section class="statement">
     <div class="wrap narrow center">
       <div class="frame">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
         <h1 class="page-title">Gallery</h1>
-        <p>Drinks and bars from our recent weddings and events. For more, follow along on Instagram.</p>
+        <p>Drinks and bars from our recent weddings, receptions and company events around Utah. We are a preferred vendor at the Utah State Capitol Building and Hobble Creek Manor. For more, follow along on Instagram.</p>
         <p class="link-row"><a class="ig-handle" href="{IG_URL}">{IG_ICON}@{IG_HANDLE}</a></p>
       </div>
     </div>
@@ -750,11 +896,11 @@ if REVIEWS:
     review_cards = "\n".join(review_card(*r) for r in REVIEWS)
 else:
     review_cards = "\n".join('      <figure class="review"><blockquote><span class="ph">[Review quote from Instagram or Google]</span></blockquote><figcaption><strong><span class="ph">[Name]</span></strong><span class="ph">[Event and venue]</span></figcaption></figure>' for _ in range(3))
-reviews_page = head(f"Reviews | {BIZ}", f"What couples, families and companies say about {BIZ}, a mobile mocktail bar in Utah.") + header("reviews.html") + f"""
+reviews_page = head(f"Reviews of Our Utah Mocktail Bar | {BIZ}", f"What couples, families and companies say about {BIZ}, a mobile mocktail bar in Utah.") + header("reviews.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">Reviews</h1>
+      <h1 class="page-title">Mocktail bar <em>reviews</em></h1>
       <p>What couples, families and event planners have said after having our team behind the bar.</p>
     </div>
   </section>
@@ -763,34 +909,102 @@ reviews_page = head(f"Reviews | {BIZ}", f"What couples, families and companies s
     <div class="wrap">
 {review_cards}
     </div>
-    <p class="link-row center"><a href="https://www.instagram.com/utahmocktailco/">See more on Instagram @utahmocktailco</a></p>
+    <p class="link-row center">{f'<a href="{GBP_REVIEW_URL}">Leave us a Google review</a>' if GBP_REVIEW_URL else ''}{f'<a href="{GBP_URL}">See our Google reviews</a>' if GBP_URL else ''}<a href="https://www.instagram.com/utahmocktailco/">See more on Instagram @utahmocktailco</a></p>
   </section>
 
 {contact()}</main>
 
 {FOOT}"""
 
-# ---------------- Packages ----------------
-packages_page = head(f"Packages and Pricing | {BIZ}", f"Mocktail bar packages from {BIZ}: four options for 30 to 400 guests, from $650, with bartenders, real glassware, setup and cleanup included.") + header("packages.html") + f"""
+# ---------------- Dry weddings ----------------
+DRY_FAQ = [
+    ("What is a dry wedding bar?",
+     "A bar with bartenders and mixed drinks but no alcohol. We serve handcrafted mocktails made with fresh fruit, herbs and citrus, in real glassware."),
+    ("How much does a dry wedding bar cost in Utah?",
+     f"Packages start at {PACKAGES[0][2]} for up to 75 guests. Most couples choose Signature Celebration: {_p['Signature Celebration'][2]} for up to 125 guests, {_p['Signature Celebration'][4]} of service, three signature drinks and two bartenders. Extra guests are $5 each."),
+    ("Can every guest drink from the bar?",
+     "Yes. Every drink is alcohol-free, so kids, grandparents and designated drivers can all raise the same glass."),
+    ("Can the drinks match our wedding colors?",
+     "Yes. We match the menu to your colors and can name a signature drink after the two of you."),
+    ("What do you bring?",
+     "The bar, bartenders, ingredients, syrups and mixers, fresh garnishes, ice, real glassware, a menu display, setup and cleanup."),
+]
+dry_page = head(f"Dry Wedding Bar in Utah | {BIZ}", f"Planning a dry wedding in Utah? Our non-alcoholic mocktail bar brings bartenders, real glassware and a signature drink named for the couple. Packages from {PACKAGES[0][2]}.", extra_ld=[service_ld("Dry wedding bar", "Non-alcoholic mobile bar for dry weddings", "dry-wedding-bar"), faq_ld(DRY_FAQ)], image="images/couple-toast.jpg") + header("dry-wedding-bar.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">Packages &amp; pricing</h1>
+      <h1 class="page-title">A dry wedding bar for <em>Utah</em> couples</h1>
+      <p>A full bar with no alcohol: bartenders, real glassware and drinks shaken to order, from cocktail hour to send-off.</p>
+      <p><a class="btn" href="#book">Reserve your date</a></p>
+    </div>
+  </section>
+
+  <section class="pillars toast-pillar">
+    <div class="wrap">
+      <article class="pillar">
+        <div class="pillar-img reveal"><img src="images/couple-toast.jpg" alt="The bride and groom holding up their mocktails at their reception" width="1143" height="1600" loading="lazy" style="object-position: 50% 30%"></div>
+        <div class="pillar-copy">
+          <h2>A dry wedding that still feels like a party</h2>
+          <p>Everything we pour is alcohol-free, so it works for families and venues that prefer no alcohol. Your guests still get a real bar: trained bartenders, a styled setup, fresh garnishes and drinks made in front of them.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="details">
+    <div class="wrap">
+      <div class="sec-head"><h2>What couples get</h2></div>
+      <dl>
+        <div><dt>A drink named for you</dt><dd>We create a signature mocktail around your story or your colors, and it goes on the menu sign with your names.</dd></div>
+        <div><dt>Real glassware</dt><dd>Every drink is served in a real glass, not a plastic cup.</dd></div>
+        <div><dt>Enough bartenders</dt><dd>Signature Celebration, our most popular package, has two bartenders for up to 125 guests.</dd></div>
+        <div><dt>One all-in price</dt><dd>Drinks, ingredients, ice, glassware, bartenders, setup and cleanup are in your package.</dd></div>
+      </dl>
+      <p class="link-row" style="justify-content:flex-start"><a href="packages.html">See packages and prices</a><a href="weddings.html">More about weddings</a></p>
+    </div>
+  </section>
+
+  <section class="statement">
+    <div class="wrap narrow center">
+      <h2>Dry weddings across <em>Utah</em></h2>
+      <p>We are a preferred vendor at the Utah State Capitol Building and Hobble Creek Manor, and we travel to weddings in Provo, Orem, Lehi, Salt Lake City, Park City, Ogden, Heber and Southern Utah.</p>
+    </div>
+  </section>
+
+{faq_section("Dry wedding questions", DRY_FAQ)}
+{contact("Wedding or reception")}</main>
+
+{FOOT}"""
+
+# ---------------- Packages ----------------
+packages_page = head(f"Mocktail Bar Packages and Pricing in Utah | {BIZ}", f"Mocktail bar packages from {BIZ}: four options for 30 to 400 guests, from {PACKAGES[0][2]}, with bartenders, real glassware, setup and cleanup included.", extra_ld=[faq_ld(PACKAGES_FAQ)]) + header("packages.html") + f"""
+<main id="top">
+  <section class="statement page-top">
+    <div class="wrap narrow center">
+      <h1 class="page-title">Mocktail bar packages &amp; pricing</h1>
       <p>Four packages for 30 to 400 guests. Not sure which fits? We’ll help you choose on a quick FaceTime call.</p>
     </div>
   </section>
 
 {package_cards()}
 {included()}
+{faq_section("Common questions", PACKAGES_FAQ)}
 {contact()}</main>
 
 {FOOT}"""
 
-for name, html in [("index.html", home), ("packages.html", packages_page), ("weddings.html", weddings), ("corporate.html", corporate), ("team.html", team), ("gallery.html", gallery), ("reviews.html", reviews_page)]:
+for name, html in [("index.html", home), ("packages.html", packages_page), ("weddings.html", weddings), ("corporate.html", corporate), ("team.html", team), ("gallery.html", gallery), ("reviews.html", reviews_page), ("dry-wedding-bar.html", dry_page)]:
     url = "https://utahmocktailco.com/" + ("" if name == "index.html" else name[:-5])
     html = html.replace('<link rel="icon"', f'<link rel="canonical" href="{url}">\n<link rel="icon"', 1)
+    html = html.replace('<meta name="twitter:card"', f'<meta property="og:url" content="{url}">\n<meta name="twitter:card"', 1)
+    if name != "index.html":
+        label = {**dict(NAV), "dry-wedding-bar.html": "Dry Wedding Bar"}[name]
+        crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{SITE}/"},
+            {"@type": "ListItem", "position": 2, "name": label, "item": url}]}
+        html = html.replace("<script>document.documentElement", ld(crumbs) + "\n<script>document.documentElement", 1)
     # Link to clean URLs (/weddings, not weddings.html) so Google doesn't see two addresses per page.
-    html = re.sub(r'href="(index|weddings|corporate|packages|gallery|reviews|team)\.html(#[^"]*)?"',
+    html = re.sub(r'href="(index|weddings|corporate|packages|gallery|reviews|team|dry-wedding-bar)\.html(#[^"]*)?"',
                   lambda m: f'href="/{"" if m.group(1) == "index" else m.group(1)}{m.group(2) or ""}"', html)
     open(os.path.join(OUT, name), "w").write(html)
     print(name, len(html))
