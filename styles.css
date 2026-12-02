@@ -223,6 +223,8 @@ section[id] { scroll-margin-top: 5rem; }
 
 /* Header over the video: clear at the top of the page, solid once you scroll */
 body.over-hero header.top { position: fixed; left: 0; right: 0; background: transparent; border-bottom-color: transparent; transition: background .3s, border-color .3s; }
+/* Faint dark fade behind the white header over the hero video: keeps the look, and lets contrast checkers see a dark background */
+body.over-hero header.top:not(.scrolled) { background: linear-gradient(rgb(32 25 10 / .35), rgb(32 25 10 / 0)); }
 body.over-hero header.top:not(.scrolled) .logo,
 body.over-hero header.top:not(.scrolled) nav.main a { color: #fff; }
 body.over-hero header.top:not(.scrolled) .logo i { color: #e6cf9c; }
@@ -328,7 +330,7 @@ nav a.book { letter-spacing: .1em; }
   }
 
 /* ---------- Draft 9 sections (Jake's 10/22 feedback) ---------- */
-.eyebrow, .sig-tag, .venues-label { font: 500 .72rem/1.2 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.eyebrow, .sig-tag, .venues-label { font: 500 .72rem/1.2 var(--body); letter-spacing: .2em; text-transform: uppercase; color: #7a6233; } /* a shade darker than --gold so small labels pass contrast */
 
 /* Date form: a raised card next to the heading, like the old site */
 .contact { background: linear-gradient(160deg, var(--bg) 40%, var(--bg-2)); }
@@ -374,7 +376,7 @@ nav a.book { letter-spacing: .1em; }
 .how .wrap { padding-block: clamp(3.5rem, 8vw, 6rem); display: grid; gap: 2.6rem; }
 .how-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
 .how-steps li { display: grid; gap: .9rem; align-content: start; padding: .6rem clamp(1.2rem, 3vw, 2.4rem) 1rem; border-left: 1px solid var(--trim); }
-.how-steps .num { font-family: var(--display); font-style: italic; font-size: clamp(3rem, 5vw, 4rem); line-height: 1; color: var(--trim); }
+.how-steps .num { font-family: var(--display); font-style: italic; font-size: clamp(3rem, 5vw, 4rem); line-height: 1; color: var(--gold); }
 .how-steps h3 { font-size: var(--step-2); }
 .how-steps p { color: var(--fg-soft); font-size: var(--step--1); line-height: 1.75; }
 .how-steps a { color: var(--fg); text-decoration-color: var(--trim); text-underline-offset: 3px; }
