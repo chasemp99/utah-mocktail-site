@@ -582,7 +582,7 @@ def bio_teaser():
 
 
 # ---------------- Home ----------------
-home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"{BIZ} is a mobile mocktail bar based in Utah County. Bartenders, a styled bar and ten signature mocktails for weddings and corporate events across Utah. Packages from $750.", schema=True, over_hero=True) + header("index.html") + f"""
+home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"Mobile mocktail bar and non-alcoholic drink catering for Utah weddings and corporate events. Bartenders, a styled bar and ten signature mocktails. Packages from {PACKAGES[0][2]}.", schema=True, over_hero=True) + header("index.html") + f"""
 <main id="top">
   <section class="hero">
     <video class="bg" autoplay muted loop playsinline aria-hidden="true"></video>
@@ -674,11 +674,11 @@ home = head(f"{BIZ} | Mocktail Bar for Utah Weddings and Events", f"{BIZ} is a m
 {FOOT}"""
 
 # ---------------- Weddings ----------------
-weddings = head(f"Wedding Mocktail Bar in Utah | {BIZ}", f"Mocktail bar for Utah weddings and receptions. A signature drink named for the couple, a styled bar and bartenders, from {PACKAGES[0][2]}. Based in Utah County.", extra_ld=[service_ld("Wedding mocktail bar", "Mobile mocktail bar for weddings and receptions", "weddings"), faq_ld(WEDDINGS_FAQ)], image="images/couple-toast.jpg") + header("weddings.html") + f"""
+weddings = head(f"Wedding Mocktail Bar in Utah | {BIZ}", f"Non-alcoholic mocktail bar for Utah weddings and receptions. A signature drink named for the couple, a styled bar and bartenders, from {PACKAGES[0][2]}. Based in Utah County.", extra_ld=[service_ld("Wedding mocktail bar", "Mobile mocktail bar for weddings and receptions", "weddings"), faq_ld(WEDDINGS_FAQ)], image="images/couple-toast.jpg") + header("weddings.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">A mocktail bar for your <em>wedding</em></h1>
+      <h1 class="page-title">A Utah mocktail bar for your <em>wedding</em></h1>
       <p>A drink named for the two of you, and bartenders from cocktail hour to send-off.</p>
       <p><a class="btn" href="#book">Reserve your date</a></p>
     </div>
@@ -729,11 +729,11 @@ weddings = head(f"Wedding Mocktail Bar in Utah | {BIZ}", f"Mocktail bar for Utah
 {FOOT}"""
 
 # ---------------- Corporate ----------------
-corporate = head(f"Corporate Event Mocktail Bar in Utah | {BIZ}", "Mocktail bar for Utah holiday parties, company events, conferences and brand pop-ups. Bartenders, a styled bar and drinks named for your company.", extra_ld=[service_ld("Corporate event mocktail bar", "Mobile mocktail bar for company events, holiday parties and conferences", "corporate"), faq_ld(CORPORATE_FAQ)], image="images/popup-bar.jpg") + header("corporate.html") + f"""
+corporate = head(f"Corporate Event Mocktail Bar in Utah | {BIZ}", "Non-alcoholic mocktail bar for Utah holiday parties, company events, conferences and brand pop-ups. Bartenders, a styled bar and drinks named for your company.", extra_ld=[service_ld("Corporate event mocktail bar", "Mobile mocktail bar for company events, holiday parties and conferences", "corporate"), faq_ld(CORPORATE_FAQ)], image="images/popup-bar.jpg") + header("corporate.html") + f"""
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">Mocktail bars for <em>company events</em></h1>
+      <h1 class="page-title">Mocktail bars for Utah <em>company events</em></h1>
       <p>Holiday parties, client nights, conferences and pop-ups. Winter is our busiest season, so book early.</p>
       <p><a class="btn" href="#book">Reserve your date</a></p>
     </div>
@@ -895,7 +895,7 @@ reviews_page = head(f"Reviews of Our Utah Mocktail Bar | {BIZ}", f"What couples,
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">Reviews</h1>
+      <h1 class="page-title">Mocktail bar <em>reviews</em></h1>
       <p>What couples, families and event planners have said after having our team behind the bar.</p>
     </div>
   </section>
@@ -916,7 +916,7 @@ packages_page = head(f"Mocktail Bar Packages and Pricing in Utah | {BIZ}", f"Moc
 <main id="top">
   <section class="statement page-top">
     <div class="wrap narrow center">
-      <h1 class="page-title">Packages &amp; pricing</h1>
+      <h1 class="page-title">Mocktail bar packages &amp; pricing</h1>
       <p>Four packages for 30 to 400 guests. Not sure which fits? We’ll help you choose on a quick FaceTime call.</p>
     </div>
   </section>
